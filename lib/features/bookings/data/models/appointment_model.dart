@@ -26,6 +26,7 @@ class AppointmentModel {
   final String? therapistNotes;
   final String? paymentToken;
   final String? paymentMethod;
+  final DateTime? scheduledAt;
 
   const AppointmentModel({
     required this.id,
@@ -45,6 +46,7 @@ class AppointmentModel {
     this.therapistNotes,
     this.paymentToken,
     this.paymentMethod,
+    this.scheduledAt,
   });
 }
 

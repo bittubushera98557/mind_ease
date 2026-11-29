@@ -445,7 +445,7 @@ class _PersonalInformationScreenState
                           ),
                         ),
                         // Delete icon (top-right) if photo exists
-                        if (hasExistingPhoto)
+                      /*  if (hasExistingPhoto)
                           Positioned(
                             top: 0,
                             right: 0,
@@ -474,7 +474,7 @@ class _PersonalInformationScreenState
                                       ),
                               ),
                             ),
-                          ),
+                          ),*/
                       ],
                     ),
                     const SizedBox(height: 8),

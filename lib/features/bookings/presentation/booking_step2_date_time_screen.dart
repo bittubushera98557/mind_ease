@@ -25,6 +25,7 @@ class BookingStep2DateTimeScreen extends ConsumerStatefulWidget {
 class _BookingStep2DateTimeScreenState
     extends ConsumerState<BookingStep2DateTimeScreen> {
   late DateTime _displayedMonth;
+  int? _expandedTherapistIndex;
 
   final List<String> _monthNames = const [
     'January',
@@ -678,8 +679,9 @@ class _BookingStep2DateTimeScreenState
               );
             }
 
-            return SizedBox(
-              height: 125,
+            return AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              height: _expandedTherapistIndex != null ? 220 : 165,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 physics: const BouncingScrollPhysics(),
@@ -697,7 +699,7 @@ class _BookingStep2DateTimeScreenState
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 200),
                       width: 250,
-                      padding: const EdgeInsets.all(14),
+                      padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
                         color: isSelected
                             ? AppColors.primarySubtle
@@ -794,9 +796,9 @@ class _BookingStep2DateTimeScreenState
                                 ),
                             ],
                           ),
-                          const Spacer(),
-                          Text(
-                            t.specialties.isNotEmpty
+                          const SizedBox(height: 10),
+                          _ExpandableSpecialtiesText(
+                            text: t.specialties.isNotEmpty
                                 ? 'Specialties: ${t.specialties.join(", ")}'
                                 : 'Matched on selected focus areas',
                             style: GoogleFonts.plusJakartaSans(
@@ -806,8 +808,15 @@ class _BookingStep2DateTimeScreenState
                                   ? AppColors.primaryDark
                                   : AppColors.textSecondary,
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                            onExpandToggled: (isExpanded) {
+                              setState(() {
+                                if (isExpanded) {
+                                  _expandedTherapistIndex = index;
+                                } else if (_expandedTherapistIndex == index) {
+                                  _expandedTherapistIndex = null;
+                                }
+                              });
+                            },
                           ),
                         ],
                       ),
@@ -873,6 +882,88 @@ class _BookingStep2DateTimeScreenState
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Dynamic Expandable Specialties Text Widget with "Read more" / "Read less"
+class _ExpandableSpecialtiesText extends StatefulWidget {
+  final String text;
+  final TextStyle style;
+  final ValueChanged<bool>? onExpandToggled;
+
+  const _ExpandableSpecialtiesText({
+    Key? key,
+    required this.text,
+    required this.style,
+    this.onExpandToggled,
+  }) : super(key: key);
+
+  @override
+  State<_ExpandableSpecialtiesText> createState() =>
+      __ExpandableSpecialtiesTextState();
+}
+
+class __ExpandableSpecialtiesTextState
+    extends State<_ExpandableSpecialtiesText> {
+  bool _isExpanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final textSpan = TextSpan(text: widget.text, style: widget.style);
+        final tp = TextPainter(
+          text: textSpan,
+          textDirection: TextDirection.ltr,
+          maxLines: 3,
+        );
+        tp.layout(maxWidth: constraints.maxWidth);
+
+        final exceedsThreeLines = tp.didExceedMaxLines;
+
+        if (!exceedsThreeLines) {
+          return Text(
+            widget.text,
+            style: widget.style,
+          );
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              widget.text,
+              style: widget.style,
+              maxLines: _isExpanded ? null : 3,
+              overflow:
+                  _isExpanded ? TextOverflow.visible : TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 4),
+            GestureDetector(
+              onTap: () {
+                final nextExpandedState = !_isExpanded;
+                setState(() {
+                  _isExpanded = nextExpandedState;
+                });
+                if (widget.onExpandToggled != null) {
+                  widget.onExpandToggled!(nextExpandedState);
+                }
+              },
+              child: Text(
+                _isExpanded ? 'Read less' : 'Read more',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.primary,
+                  decoration: TextDecoration.underline,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

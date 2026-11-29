@@ -35,6 +35,8 @@ class _BookingInSessionScreenState
   bool _isMuted = false;
   bool _isVideoOff = false;
   bool _isFrontCamera = true;
+  bool _isRemoteVideoOff = true;
+  bool _isRemoteMuted = true;
   int _videoToggleCounter = 0;
   ZoomVideoSdkUser? _mySelf;
   ZoomVideoSdkUser? _remoteTherapist;
@@ -125,6 +127,9 @@ class _BookingInSessionScreenState
     zoomService.eventListener.addListener(EventType.onUserVideoStatusChanged, (data) {
       _loadSessionUsers();
     });
+    zoomService.eventListener.addListener(EventType.onUserAudioStatusChanged, (data) {
+      _loadSessionUsers();
+    });
     zoomService.eventListener.addListener(EventType.onUserJoin, (data) {
       _loadSessionUsers();
     });
@@ -192,11 +197,26 @@ class _BookingInSessionScreenState
     final self = await zoomService.getMySelf();
     final remotes = await zoomService.getRemoteUsers();
 
+    bool remoteVideoOff = true;
+    bool remoteMuted = true;
+
+    if (remotes.isNotEmpty) {
+      final therapist = remotes.first;
+      final videoOn = await therapist.videoStatus?.isOn() ?? false;
+      final muted = await therapist.audioStatus?.isMuted() ?? true;
+      remoteVideoOff = !videoOn;
+      remoteMuted = muted;
+    }
+
     if (mounted) {
       setState(() {
         _mySelf = self;
         if (remotes.isNotEmpty) {
           _remoteTherapist = remotes.first;
+          _isRemoteVideoOff = remoteVideoOff;
+          _isRemoteMuted = remoteMuted;
+        } else {
+          _remoteTherapist = null;
         }
       });
     }
@@ -294,14 +314,22 @@ class _BookingInSessionScreenState
           bookingRef: 'ME-BK-020125',
         );
 
+    final remoteName = _remoteTherapist != null && _remoteTherapist!.userName.isNotEmpty
+        ? _remoteTherapist!.userName
+        : appt.therapistName;
+
+    final remoteInitial = _remoteTherapist != null && _remoteTherapist!.userName.isNotEmpty
+        ? _remoteTherapist!.userName[0].toLowerCase()
+        : appt.therapistInitials.toLowerCase();
+
     return Scaffold(
       backgroundColor: const Color(0xFF231B17),
       body: SafeArea(
         child: Stack(
           children: [
-            // Therapist Main Video Feed Canvas
+            // Therapist Main Video Feed Canvas or Camera Off Screen
             Positioned.fill(
-              child: _remoteTherapist != null
+              child: (_remoteTherapist != null && !_isRemoteVideoOff)
                   ? ZoomVideoSdkVideoView(
                       user: _remoteTherapist!,
                       sharing: false,
@@ -315,43 +343,69 @@ class _BookingInSessionScreenState
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Container(
-                            width: 96,
-                            height: 96,
+                            width: 80,
+                            height: 80,
                             decoration: const BoxDecoration(
-                              color: Color(0xFFE2EFE0),
+                              color: Color(0xFFD94838),
                               shape: BoxShape.circle,
                             ),
                             child: Center(
                               child: Text(
-                                appt.therapistInitials,
-                                style: GoogleFonts.outfit(
-                                  fontSize: 36,
+                                remoteInitial,
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 32,
                                   fontWeight: FontWeight.w700,
-                                  color: const Color(0xFF26682A),
+                                  color: Colors.white,
                                 ),
                               ),
                             ),
                           ),
                           const SizedBox(height: 16),
                           Text(
-                            appt.therapistName,
-                            style: GoogleFonts.outfit(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            'Connecting to session...',
+                            "$remoteName's camera is off",
                             style: GoogleFonts.plusJakartaSans(
-                              fontSize: 12.5,
-                              color: Colors.white70,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white.withValues(alpha: 0.95),
                             ),
                           ),
                         ],
                       ),
                     ),
+            ),
+
+            // Remote Participant Mic & Name Tag Overlay (Bottom Left)
+            Positioned(
+              left: 16,
+              bottom: 90,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.85),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      _isRemoteMuted
+                          ? Icons.mic_off_rounded
+                          : Icons.mic_rounded,
+                      size: 14,
+                      color: _isRemoteMuted ? Colors.white : const Color(0xFF4CAF50),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      remoteName,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
 
             // Top Bar Overlay (Timer & Connection)
@@ -419,10 +473,10 @@ class _BookingInSessionScreenState
               right: 16,
               bottom: 100,
               child: Container(
-                width: 100,
-                height: 140,
+                width: 160,
+                height: 110,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF382E28),
+                  color: const Color(0xFF2C2420),
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: Colors.white24, width: 1),
                   boxShadow: const [
@@ -434,23 +488,67 @@ class _BookingInSessionScreenState
                 ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(15),
-                  child: _mySelf != null && !_isVideoOff
-                      ? ZoomVideoSdkVideoView(
-                          key: ValueKey('self_video_${_mySelf?.userId}_$_videoToggleCounter'),
-                          user: _mySelf!,
-                          sharing: false,
-                          preview: false,
-                          focused: false,
-                          hasMultiWindow: false,
-                          isResolutionHD: false,
-                        )
-                      : Center(
-                          child: Icon(
-                            Icons.person_rounded,
-                            size: 32,
-                            color: Colors.white.withValues(alpha: 0.6),
+                  child: Stack(
+                    children: [
+                      // Video feed or "Your camera is off" text hint
+                      Positioned.fill(
+                        child: (_mySelf != null && !_isVideoOff)
+                            ? ZoomVideoSdkVideoView(
+                                key: ValueKey('self_video_${_mySelf?.userId}_$_videoToggleCounter'),
+                                user: _mySelf!,
+                                sharing: false,
+                                preview: false,
+                                focused: false,
+                                hasMultiWindow: false,
+                                isResolutionHD: false,
+                              )
+                            : Center(
+                                child: Text(
+                                  'Your camera is off',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w500,
+                                    color: Colors.white.withValues(alpha: 0.9),
+                                  ),
+                                ),
+                              ),
+                      ),
+
+                      // Self Name Tag & Mic Status Badge (Bottom Left of PiP)
+                      Positioned(
+                        left: 8,
+                        bottom: 8,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.85),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                _isMuted
+                                    ? Icons.mic_off_rounded
+                                    : Icons.mic_rounded,
+                                size: 12,
+                                color: _isMuted ? Colors.white : const Color(0xFF4CAF50),
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                'You',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

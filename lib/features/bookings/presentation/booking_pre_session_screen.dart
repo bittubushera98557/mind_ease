@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -30,6 +31,100 @@ class BookingPreSessionScreen extends ConsumerStatefulWidget {
 class _BookingPreSessionScreenState
     extends ConsumerState<BookingPreSessionScreen> {
   bool _isGeneratingToken = false;
+  Timer? _updateTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _updateTimer = Timer.periodic(const Duration(seconds: 30), (timer) {
+      if (mounted) {
+        setState(() {});
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _updateTimer?.cancel();
+    super.dispose();
+  }
+
+  String _getDynamicRemainingText(AppointmentModel appt) {
+    DateTime? targetDt = appt.scheduledAt ??
+        _parseAppointmentDateTime(appt.dateString, appt.timeString);
+
+    if (targetDt == null) {
+      return 'Starts in 8 min';
+    }
+
+    final now = DateTime.now();
+    final difference = targetDt.difference(now);
+
+    if (difference.inSeconds <= 0) {
+      final durationMins = _parseDurationMinutes(appt.duration);
+      if (now.difference(targetDt).inMinutes < durationMins) {
+        return 'Starts now';
+      }
+      return 'Session ended';
+    }
+
+    if (difference.inDays > 0) {
+      return 'Starts in ${difference.inDays} ${difference.inDays == 1 ? 'day' : 'days'}';
+    } else if (difference.inHours > 0) {
+      return 'Starts in ${difference.inHours} ${difference.inHours == 1 ? 'hr' : 'hrs'}';
+    } else if (difference.inMinutes > 0) {
+      return 'Starts in ${difference.inMinutes} min';
+    } else {
+      return 'Starts in < 1 min';
+    }
+  }
+
+  int _parseDurationMinutes(String durationStr) {
+    final RegExp numRegex = RegExp(r'(\d+)');
+    final match = numRegex.firstMatch(durationStr);
+    if (match != null) {
+      return int.tryParse(match.group(1)!) ?? 30;
+    }
+    return 30;
+  }
+
+  DateTime? _parseAppointmentDateTime(String dateStr, String timeStr) {
+    try {
+      final now = DateTime.now();
+      final timeMatch = RegExp(r'(\d{1,2}):(\d{2})\s*(am|pm)?', caseSensitive: false)
+          .firstMatch(timeStr);
+      if (timeMatch == null) return null;
+
+      int hour = int.parse(timeMatch.group(1)!);
+      final minute = int.parse(timeMatch.group(2)!);
+      final period = timeMatch.group(3)?.toLowerCase();
+
+      if (period == 'pm' && hour < 12) hour += 12;
+      if (period == 'am' && hour == 12) hour = 0;
+
+      final monthMap = {
+        'jan': 1, 'feb': 2, 'mar': 3, 'apr': 4, 'may': 5, 'jun': 6,
+        'jul': 7, 'aug': 8, 'sep': 9, 'oct': 10, 'nov': 11, 'dec': 12
+      };
+
+      final dayMatch = RegExp(r'(\d{1,2})\s*([a-zA-Z]{3})').firstMatch(dateStr);
+      if (dayMatch != null) {
+        final day = int.parse(dayMatch.group(1)!);
+        final monthStr = dayMatch.group(2)!.toLowerCase();
+        final month = monthMap[monthStr] ?? now.month;
+
+        DateTime dt = DateTime(now.year, month, day, hour, minute);
+        if (dt.isBefore(now.subtract(const Duration(days: 180)))) {
+          dt = DateTime(now.year + 1, month, day, hour, minute);
+        }
+        return dt;
+      }
+
+      return DateTime(now.year, now.month, now.day, hour, minute);
+    } catch (e) {
+      return null;
+    }
+  }
 
   Future<void> _handleJoinSession(AppointmentModel appt) async {
     setState(() {
@@ -290,7 +385,7 @@ class _BookingPreSessionScreenState
                           ),
                           const SizedBox(width: 4),
                           Text(
-                            'Starts in 8 min',
+                            _getDynamicRemainingText(appt),
                             style: GoogleFonts.plusJakartaSans(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w700,

@@ -16,8 +16,8 @@ class SupportResourceItemModel {
     return SupportResourceItemModel(
       id: json['id']?.toString() ?? '',
       name: json['name']?.toString() ?? '',
-      description: json['description']?.toString() ?? '',
-      number: json['number']?.toString() ?? '',
+      description: json['description']?.toString() ?? json['desc']?.toString() ?? '',
+      number: json['number']?.toString() ?? json['num']?.toString() ?? '',
     );
   }
 
@@ -25,8 +25,8 @@ class SupportResourceItemModel {
     return {
       'id': id,
       'name': name,
-      'description': description,
-      'number': number,
+      'desc': description,
+      'num': number,
     };
   }
 }
