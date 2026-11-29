@@ -93,14 +93,39 @@ class _BookingPreCallCheckScreenState
       final userName = user?.name.isNotEmpty == true ? user!.name : 'Client';
       debugPrint("_handleJoinMeeting try");
 
+      bool joined = false;
       if (widget.zoomToken != null && widget.zoomToken!.token.isNotEmpty) {
-        await zoomService.joinSession(
+        joined = await zoomService.joinSession(
           sessionName: widget.zoomToken!.sessionName,
           token: widget.zoomToken!.token,
           userName: userName,
         );
       } else {
-        await zoomService.initSdk();
+        joined = await zoomService.initSdk();
+      }
+
+      if (!joined) {
+        if (mounted) {
+          showDialog(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              title: const Text('Session Join Failed'),
+              content: const Text(
+                'Unable to join the session. Your session token may have expired or is invalid. Please refresh your booking details and try again.',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('OK'),
+                ),
+              ],
+            ),
+          );
+        }
+        return;
       }
 
       if (mounted) {
@@ -114,14 +139,12 @@ class _BookingPreCallCheckScreenState
       }
 
     } catch (e) {
-      debugPrint("_handleJoinMeeting catch");
+      debugPrint("_handleJoinMeeting catch: $e");
       if (mounted) {
-        context.push(
-          RouteNames.bookingInSession,
-          extra: {
-            'appointment': appt,
-            'zoomToken': widget.zoomToken,
-          },
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to join session: ${e.toString()}'),
+          ),
         );
       }
     } finally {

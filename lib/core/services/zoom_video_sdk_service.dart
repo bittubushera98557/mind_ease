@@ -151,6 +151,25 @@ class ZoomVideoSdkService {
     }
   }
 
+  /// Rotate video orientation (0: Portrait, 1: 90 deg, 2: 180 deg, 3: 270 deg)
+  Future<bool> rotateMyVideo(int rotation) async {
+    try {
+      return await _zoomSdk.videoHelper.rotateMyVideo(rotation);
+    } catch (e) {
+      debugPrint('Zoom SDK rotateMyVideo error: $e');
+      return false;
+    }
+  }
+
+  /// Mirror local video (true for front camera mirror, false to disable mirror for back camera)
+  Future<void> mirrorMyVideo(bool enable) async {
+    try {
+      await _zoomSdk.videoHelper.mirrorMyVideo(enable);
+    } catch (e) {
+      debugPrint('Zoom SDK mirrorMyVideo error: $e');
+    }
+  }
+
   /// Get current user (self)
   Future<ZoomVideoSdkUser?> getMySelf() async {
     try {
