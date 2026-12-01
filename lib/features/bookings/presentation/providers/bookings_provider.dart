@@ -148,6 +148,9 @@ AppointmentModel bookingItemToAppointment(BookingItemModel item, {bool isNext = 
         : 'ME-BK-020125',
     therapistNotes: item.notes,
     scheduledAt: dt,
+    canCancel: item.canCancel,
+    canReschedule: item.canReschedule,
+    canEmailReceipt: item.canEmailReceipt,
   );
 }
 

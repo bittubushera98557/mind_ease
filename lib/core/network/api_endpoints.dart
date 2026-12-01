@@ -47,6 +47,13 @@ class ApiEndpoints {
   static const String videoProgress = '/me/programs/{programId}/videos/{videoId}/progress';
   static const String submitQuiz = '/me/programs/{programId}/quizzes/{quizId}/submit';
 
+  //send receipt to email
+  static const String receiptToEmail = '/me/bookings/{bookingId}/receipt';
+  static const String reScheduleBooking = '/me/bookings/{bookingId}';
+/*{
+  "startsAt": "2019-08-24T14:15:22Z"
+}*/
+
   // Telehealth / Zoom Video SDK Token endpoint
   static const String telehealthToken = '/telehealth/token';
 }

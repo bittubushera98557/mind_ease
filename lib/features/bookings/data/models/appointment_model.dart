@@ -27,6 +27,9 @@ class AppointmentModel {
   final String? paymentToken;
   final String? paymentMethod;
   final DateTime? scheduledAt;
+  final bool canCancel;
+  final bool canReschedule;
+  final bool canEmailReceipt;
 
   const AppointmentModel({
     required this.id,
@@ -47,6 +50,9 @@ class AppointmentModel {
     this.paymentToken,
     this.paymentMethod,
     this.scheduledAt,
+    this.canCancel = true,
+    this.canReschedule = true,
+    this.canEmailReceipt = true,
   });
 }
 

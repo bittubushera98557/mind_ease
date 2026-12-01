@@ -172,7 +172,19 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: RouteNames.bookingDateTime,
-        pageBuilder: (context, state) => _buildPage(const BookingStep2DateTimeScreen(), state),
+        pageBuilder: (context, state) {
+          AppointmentModel? apptToReschedule;
+          if (state.extra is AppointmentModel) {
+            apptToReschedule = state.extra as AppointmentModel;
+          } else if (state.extra is Map<String, dynamic>) {
+            final map = state.extra as Map<String, dynamic>;
+            apptToReschedule = map['appointment'] as AppointmentModel?;
+          }
+          return _buildPage(
+            BookingStep2DateTimeScreen(appointmentToReschedule: apptToReschedule),
+            state,
+          );
+        },
       ),
       GoRoute(
         path: RouteNames.bookingReviewPay,

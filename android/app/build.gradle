@@ -62,7 +62,7 @@ d-----        11/26/2026   7:30 AM                28.2.13676358*/
         applicationId "com.app.mind_ease"
         minSdkVersion 28
         targetSdkVersion 36
-        versionCode 4
+        versionCode 5
         versionName flutterVersionName
         multiDexEnabled true
     }

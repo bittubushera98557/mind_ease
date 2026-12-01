@@ -3,11 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../core/network/api_exception.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/circular_back_button.dart';
+import '../data/models/appointment_model.dart';
 import '../data/models/therapist_based_available_slots_resp.dart';
 import '../data/models/therapists_list_resp.dart';
 import 'providers/bookings_provider.dart';
@@ -15,7 +17,12 @@ import 'providers/therapists_provider.dart';
 
 /// 5.04 Book a Session: Step 2 of 3 – Pick a Date and Time with Dynamic Calendar & Slots
 class BookingStep2DateTimeScreen extends ConsumerStatefulWidget {
-  const BookingStep2DateTimeScreen({Key? key}) : super(key: key);
+  final AppointmentModel? appointmentToReschedule;
+
+  const BookingStep2DateTimeScreen({
+    Key? key,
+    this.appointmentToReschedule,
+  }) : super(key: key);
 
   @override
   ConsumerState<BookingStep2DateTimeScreen> createState() =>
@@ -26,6 +33,92 @@ class _BookingStep2DateTimeScreenState
     extends ConsumerState<BookingStep2DateTimeScreen> {
   late DateTime _displayedMonth;
   int? _expandedTherapistIndex;
+  bool _isRescheduling = false;
+
+  String _formatStartsAtIso(DateTime date, String timeSlot, Slot? slot) {
+    if (slot != null) {
+      return slot.startsAt.toUtc().toIso8601String();
+    }
+
+    final timeMatch =
+        RegExp(r'(\d{1,2}):(\d{2})\s*(am|pm)?', caseSensitive: false)
+            .firstMatch(timeSlot);
+    if (timeMatch != null) {
+      int hour = int.parse(timeMatch.group(1)!);
+      final minute = int.parse(timeMatch.group(2)!);
+      final period = timeMatch.group(3)?.toLowerCase();
+
+      if (period == 'pm' && hour < 12) hour += 12;
+      if (period == 'am' && hour == 12) hour = 0;
+
+      final dt = DateTime(date.year, date.month, date.day, hour, minute);
+      return dt.toUtc().toIso8601String();
+    }
+
+    return date.toUtc().toIso8601String();
+  }
+
+  Future<void> _handleReschedule(
+      AppointmentModel appt, String startsAtIso) async {
+    setState(() {
+      _isRescheduling = true;
+    });
+
+    try {
+      final updatedBooking = await ref
+          .read(bookingsRepositoryProvider)
+          .rescheduleBooking(
+            bookingId: appt.id,
+            startsAt: startsAtIso,
+          );
+
+      if (mounted) {
+        if (updatedBooking != null) {
+          ref.invalidate(myBookingsProvider);
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Appointment rescheduled successfully!'),
+              backgroundColor: AppColors.primary,
+              duration: Duration(seconds: 4),
+            ),
+          );
+          context.go(RouteNames.dashboard, extra: 2);
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Failed to reschedule appointment.'),
+              backgroundColor: AppColors.alertErrorText,
+            ),
+          );
+        }
+      }
+    } on ApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.message),
+            backgroundColor: AppColors.alertErrorText,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+                'Error rescheduling: ${e.toString().replaceAll('Exception: ', '')}'),
+            backgroundColor: AppColors.alertErrorText,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isRescheduling = false;
+        });
+      }
+    }
+  }
 
   final List<String> _monthNames = const [
     'January',
@@ -268,15 +361,33 @@ class _BookingStep2DateTimeScreenState
               ),
               const SizedBox(height: AppSpacing.xxl),
 
-              // Continue Button
+              // Continue / Reschedule Button
               AppButton(
-                text: selectedSlot.isNotEmpty
-                    ? 'Continue - $formattedDateStr, $selectedSlot'
-                    : 'Continue - $formattedDateStr',
+                text: widget.appointmentToReschedule != null
+                    ? (selectedSlot.isNotEmpty
+                        ? 'Confirm Reschedule - $formattedDateStr, $selectedSlot'
+                        : 'Confirm Reschedule - $formattedDateStr')
+                    : (selectedSlot.isNotEmpty
+                        ? 'Continue - $formattedDateStr, $selectedSlot'
+                        : 'Continue - $formattedDateStr'),
                 fontSize: 10,
+                isLoading: _isRescheduling,
                 onPressed: selectedSlot.isNotEmpty
                     ? () {
-                        context.push(RouteNames.bookingReviewPay);
+
+                        if (widget.appointmentToReschedule != null) {
+                          final startsAtIso = _formatStartsAtIso(
+                            formState.selectedDate,
+                            formState.selectedTimeSlot,
+                            formState.selectedSlotObj,
+                          );
+                          _handleReschedule(
+                            widget.appointmentToReschedule!,
+                            startsAtIso,
+                          );
+                        } else {
+                          context.push(RouteNames.bookingReviewPay);
+                        }
                       }
                     : null,
               ),

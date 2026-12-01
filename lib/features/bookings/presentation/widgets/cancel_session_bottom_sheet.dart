@@ -227,7 +227,14 @@ class _CancelSessionBottomSheetState
                 ? null
                 : () {
                     Navigator.pop(context);
-                    context.push(RouteNames.bookingDateTime);
+                    if (widget.appt != null) {
+                      context.push(
+                        RouteNames.bookingDateTime,
+                        extra: widget.appt,
+                      );
+                    } else {
+                      context.push(RouteNames.bookingDateTime);
+                    }
                   },
             style: OutlinedButton.styleFrom(
               minimumSize: const Size(double.infinity, 48),

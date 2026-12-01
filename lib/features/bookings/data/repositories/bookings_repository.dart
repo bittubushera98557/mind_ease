@@ -3,6 +3,7 @@ import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../../core/network/api_endpoints.dart';
 import '../../../../core/network/dio_client.dart';
 import '../models/booking_response_model.dart';
+import '../models/receipt_response_model.dart';
 import '../models/zoom_token_response_model.dart';
 
 /// Provider for Bookings repository
@@ -101,6 +102,58 @@ class BookingsRepository {
         'skipJoinWindow': skipJoinWindow,
       },
       fromJson: (json) => ZoomTokenResponseModel.fromJson(json),
+    );
+
+    if (response.isSuccess && response.data != null) {
+      return response.data;
+    }
+    return null;
+  }
+
+  /// Sends receipt to email POST /me/bookings/{bookingId}/receipt
+  Future<ReceiptResponseModel?> sendReceiptToEmail(
+    String bookingId, {
+    String timezone = 'Australia/Sydney',
+  }) async {
+    final endpoint =
+        ApiEndpoints.receiptToEmail.replaceAll('{bookingId}', bookingId);
+    final response = await _dioClient.post<ReceiptResponseModel>(
+      endpoint,
+      body: {
+        'timezone': timezone,
+      },
+      fromJson: (json) {
+        if (json is Map<String, dynamic>) {
+          return ReceiptResponseModel.fromJson(json);
+        }
+        return const ReceiptResponseModel();
+      },
+    );
+
+    if (response.isSuccess && response.data != null) {
+      return response.data;
+    }
+    return null;
+  }
+
+  /// Reschedules a booking PATCH /me/bookings/{bookingId}
+  Future<BookingItemModel?> rescheduleBooking({
+    required String bookingId,
+    required String startsAt,
+  }) async {
+    final endpoint =
+        ApiEndpoints.reScheduleBooking.replaceAll('{bookingId}', bookingId);
+    final response = await _dioClient.patch<BookingItemModel>(
+      endpoint,
+      body: {
+        'startsAt': startsAt,
+      },
+      fromJson: (json) {
+        if (json is Map<String, dynamic>) {
+          return BookingItemModel.fromJson(json);
+        }
+        return const BookingItemModel();
+      },
     );
 
     if (response.isSuccess && response.data != null) {

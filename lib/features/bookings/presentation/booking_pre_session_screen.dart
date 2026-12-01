@@ -31,7 +31,71 @@ class BookingPreSessionScreen extends ConsumerStatefulWidget {
 class _BookingPreSessionScreenState
     extends ConsumerState<BookingPreSessionScreen> {
   bool _isGeneratingToken = false;
+  bool _isSendingReceipt = false;
   Timer? _updateTimer;
+
+  Future<void> _handleSendReceipt(AppointmentModel appt) async {
+    setState(() {
+      _isSendingReceipt = true;
+    });
+
+    try {
+      final bookingId = appt.id;
+      final receiptResp = await ref
+          .read(bookingsRepositoryProvider)
+          .sendReceiptToEmail(bookingId, timezone: 'Australia/Sydney');
+
+      if (mounted) {
+        if (receiptResp != null && receiptResp.sent) {
+          final msg = receiptResp.to.isNotEmpty
+              ? 'Receipt sent to ${receiptResp.to} successfully!'
+              : 'Receipt sent to your email successfully!';
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(msg),
+              backgroundColor: AppColors.primary,
+              duration: const Duration(seconds: 4),
+            ),
+          );
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Failed to send receipt to email.'),
+              backgroundColor: AppColors.alertErrorText,
+              duration: Duration(seconds: 4),
+            ),
+          );
+        }
+      }
+    } on ApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.message),
+            backgroundColor: AppColors.alertErrorText,
+            duration: const Duration(seconds: 4),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+                'Failed to send receipt: ${e.toString().replaceAll('Exception: ', '')}'),
+            backgroundColor: AppColors.alertErrorText,
+            duration: const Duration(seconds: 4),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSendingReceipt = false;
+        });
+      }
+    }
+  }
 
   @override
   void initState() {
@@ -457,38 +521,52 @@ class _BookingPreSessionScreenState
               const SizedBox(height: AppSpacing.xl),
 
               // Action Tiles Card (Reschedule, View receipt, Cancel session)
-              Container(
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppColors.inputBorder),
+              if (appt.canReschedule || appt.canEmailReceipt || appt.canCancel)
+                Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: AppColors.inputBorder),
+                  ),
+                  child: Column(
+                    children: [
+                      if (appt.canReschedule) ...[
+                        _buildActionTile(
+                          title: 'Reschedule',
+                          onTap: () {
+                            context.push(
+                              RouteNames.bookingDateTime,
+                              extra: appt,
+                            );
+                          },
+                        ),
+                        if (appt.canEmailReceipt || appt.canCancel)
+                          const Divider(
+                              height: 1, thickness: 1, color: Color(0xFFF4EFEA)),
+                      ],
+                      if (appt.canEmailReceipt) ...[
+                        _buildActionTile(
+                          title: 'View receipt',
+                          isLoading: _isSendingReceipt,
+                          onTap: _isSendingReceipt
+                              ? () {}
+                              : () => _handleSendReceipt(appt),
+                        ),
+                        if (appt.canCancel)
+                          const Divider(
+                              height: 1, thickness: 1, color: Color(0xFFF4EFEA)),
+                      ],
+                      if (appt.canCancel)
+                        _buildActionTile(
+                          title: 'Cancel session',
+                          titleColor: AppColors.primary,
+                          onTap: () {
+                            CancelSessionBottomSheet.show(context, appt: appt);
+                          },
+                        ),
+                    ],
+                  ),
                 ),
-                child: Column(
-                  children: [
-                    _buildActionTile(
-                      title: 'Reschedule',
-                      onTap: () {
-                        context.push(RouteNames.bookingDateTime);
-                      },
-                    ),
-                    const Divider(
-                        height: 1, thickness: 1, color: Color(0xFFF4EFEA)),
-                    _buildActionTile(
-                      title: 'View receipt',
-                      onTap: () {},
-                    ),
-                    const Divider(
-                        height: 1, thickness: 1, color: Color(0xFFF4EFEA)),
-                    _buildActionTile(
-                      title: 'Cancel session',
-                      titleColor: AppColors.primary,
-                      onTap: () {
-                        CancelSessionBottomSheet.show(context, appt: appt);
-                      },
-                    ),
-                  ],
-                ),
-              ),
               const SizedBox(height: 12),
 
               // Policy Footer
@@ -530,10 +608,11 @@ class _BookingPreSessionScreenState
   Widget _buildActionTile({
     required String title,
     Color? titleColor,
+    bool isLoading = false,
     required VoidCallback onTap,
   }) {
     return InkWell(
-      onTap: onTap,
+      onTap: isLoading ? null : onTap,
       borderRadius: BorderRadius.circular(16),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -548,11 +627,21 @@ class _BookingPreSessionScreenState
                 color: titleColor ?? AppColors.textPrimary,
               ),
             ),
-            const Icon(
-              Icons.chevron_right_rounded,
-              size: 20,
-              color: AppColors.textTertiary,
-            ),
+            if (isLoading)
+              const SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
+                ),
+              )
+            else
+              const Icon(
+                Icons.chevron_right_rounded,
+                size: 20,
+                color: AppColors.textTertiary,
+              ),
           ],
         ),
       ),

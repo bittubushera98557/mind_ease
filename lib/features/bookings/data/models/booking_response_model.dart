@@ -73,6 +73,8 @@ class BookingItemModel {
   final String? notes;
   final BookingPaymentModel? payment;
   final bool canCancel;
+  final bool canReschedule;
+  final bool canEmailReceipt;
   final int refundIfCancelledCents;
   final String? joinOpensAt;
   final String? createdAt;
@@ -90,6 +92,8 @@ class BookingItemModel {
     this.notes,
     this.payment,
     this.canCancel = false,
+    this.canReschedule = false,
+    this.canEmailReceipt = false,
     this.refundIfCancelledCents = 0,
     this.joinOpensAt,
     this.createdAt,
@@ -115,6 +119,8 @@ class BookingItemModel {
               json['payment'] as Map<String, dynamic>)
           : null,
       canCancel: json['canCancel'] == true,
+      canReschedule: json['canReschedule'] == true,
+      canEmailReceipt: json['canEmailReceipt'] == true,
       refundIfCancelledCents: _parseInt(json['refundIfCancelledCents']),
       joinOpensAt: json['joinOpensAt']?.toString(),
       createdAt: json['createdAt']?.toString(),
@@ -141,6 +147,8 @@ class BookingItemModel {
       if (notes != null) 'notes': notes,
       if (payment != null) 'payment': payment!.toJson(),
       'canCancel': canCancel,
+      'canReschedule': canReschedule,
+      'canEmailReceipt': canEmailReceipt,
       'refundIfCancelledCents': refundIfCancelledCents,
       if (joinOpensAt != null) 'joinOpensAt': joinOpensAt,
       if (createdAt != null) 'createdAt': createdAt,
